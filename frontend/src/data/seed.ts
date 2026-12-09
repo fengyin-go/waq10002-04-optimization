@@ -1,4 +1,8 @@
 import type { EntryRow } from './types'
+import { buildBenchmarkPatrols, buildBenchmarkSegments } from './benchmark-data'
+
+const BENCHMARK_SEGMENTS = buildBenchmarkSegments()
+const BENCHMARK_PATROLS = buildBenchmarkPatrols()
 
 // 示例数据：首次打开时播种，之后浏览器里的改动优先，重置才会回到这份。
 export const SEED_ROWS: Record<string, EntryRow[]> = {
@@ -41,49 +45,11 @@ export const SEED_ROWS: Record<string, EntryRow[]> = {
       "负责人": "管线区段样例3",
       "生效版本": "管线区段样例3",
       "附注": "管线区段样例3"
-    }
-  ],
-  "patrol": [
-    {
-      "id": 1,
-      "status": "草稿",
-      "pending": true,
-      "abnormal": false,
-      "路线名称": "巡检路线样例1",
-      "覆盖区段": "巡检路线样例1",
-      "巡检频次": "巡检路线样例1",
-      "登记编号": "PATR-0001",
-      "负责人": "巡检路线样例1",
-      "生效版本": "巡检路线样例1",
-      "附注": "巡检路线样例1"
     },
-    {
-      "id": 2,
-      "status": "待确认",
-      "pending": true,
-      "abnormal": true,
-      "路线名称": "巡检路线样例2",
-      "覆盖区段": "巡检路线样例2",
-      "巡检频次": "巡检路线样例2",
-      "登记编号": "PATR-0002",
-      "负责人": "巡检路线样例2",
-      "生效版本": "巡检路线样例2",
-      "附注": "巡检路线样例2"
-    },
-    {
-      "id": 3,
-      "status": "已确认",
-      "pending": false,
-      "abnormal": false,
-      "路线名称": "巡检路线样例3",
-      "覆盖区段": "巡检路线样例3",
-      "巡检频次": "巡检路线样例3",
-      "登记编号": "PATR-0003",
-      "负责人": "巡检路线样例3",
-      "生效版本": "巡检路线样例3",
-      "附注": "巡检路线样例3"
-    }
+    ...BENCHMARK_SEGMENTS,
   ],
+  // 8000 条巡检路线（北段 4000 + 南段 4000），用于大列表虚拟滚动与区段核对验收。
+  "patrol": BENCHMARK_PATROLS,
   "finding": [
     {
       "id": 1,

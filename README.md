@@ -12,10 +12,20 @@
 ```text
 .
 ├── frontend/                 Vue 3 + Vite + TypeScript 前端（唯一运行单元）
-│   ├── src/views/WorkbenchView.vue|tsx  全部模块共享工作台
-│   ├── src/domain/           每个模块独立数据计算与状态逻辑
-│   ├── src/api/local-service.ts   本地数据服务：列表、筛选、动作流转、导出
-│   ├── src/data/             模块元数据 / 示例数据 / localStorage 持久化
+│   ├── src/views/WorkbenchView.vue   全部模块共享工作台（虚拟列表 + 核对面板编排）
+│   ├── src/views/VirtualTable.vue    虚拟滚动表格，任何时刻挂载不超过 80 行
+│   ├── src/views/virtual-window.ts   虚拟窗口纯逻辑（可在 node 下单测）
+│   ├── src/views/SegmentCheckPanel.vue   管线区段办理确认面板
+│   ├── src/views/CheckRecordsPanel.vue   受理记录追溯面板
+│   ├── src/views/list-view-state.ts  筛选/已选路线/滚动位置的持久化
+│   ├── src/domain/segment-check.ts   区段覆盖解析与南北共桩号隔离规则
+│   ├── src/api/segment-check-service.ts  区段确认、冲突留痕、受理记录查询
+│   ├── src/api/local-service.ts      本地数据服务：列表、筛选、动作流转、导出
+│   ├── src/data/                     模块元数据 / 8000 条基准数据 / 持久化
+│   │   ├── benchmark-data.ts         8000 条路线（北段 4000 + 南段 4000）与成对区段
+│   │   ├── local-store.ts            业务条目 localStorage（含跨标签页失效）
+│   │   └── check-store.ts            区段核对受理记录独立存储
+│   ├── smoke.html / smoke-harness.js 无头浏览器冒烟页（不进生产构建）
 │   └── vite.config.ts        dev server 配置（open: false，无 /api 代理）
 ├── .gitignore
 └── docker-compose.yml
@@ -37,6 +47,47 @@ npm run dev
 cd frontend
 npm run build
 ```
+
+单元测试与无头浏览器冒烟（冒烟需本机有 Chromium，可用 `CHROME_BIN` 指定）：
+
+```bash
+cd frontend
+npm test
+npm run smoke
+```
+
+## 大列表性能与区段核对
+
+### 基准数据
+
+首次播种即包含 8000 条巡检路线（id 1..4000 为北段、4001..8000 为南段），以及 20 对
+南北共桩号的管线区段：同一对起止桩号完全相同、区段编号不同（`SEGM-N00x` / `SEGM-S00x`）。
+在巡检路线按「北段」筛选时结果总数始终为 4000，最后一条 `PATR-4000` 保持「待确认」可办理。
+
+### 虚拟滚动（挂载上限 80 行）
+
+- `VirtualTable.vue` 只渲染可视区加缓冲行，窗口计算抽到 `virtual-window.ts` 的纯函数，
+  硬上限 `MAX_MOUNTED_ROWS = 80`；8000 条全量、4000 条筛选结果下 DOM 挂载都不超过 80 行，
+  页脚实时显示当前挂载行数，结果总数不受影响。
+- 工具条提供「跳到首项 / 跳到尾项 / 按路线编号定位」。跳尾项时窗口整体前移，
+  最后一条匹配路线一定被挂载，不会因减少挂载漏掉可办理路线。
+- 筛选条件、已选路线与滚动位置存于 sessionStorage；办理后返回列表自动还原原查询与定位。
+
+### 管线区段办理确认
+
+- 巡检路线行内「区段核对」打开面板，先核对本次选中路线实际覆盖哪些区段（按区段编号精确
+  匹配，绝不靠桩号推断），再对单个覆盖区段「办理确认」。
+- 南北段起止桩号相同时，只覆盖北段的路线仅确认北段；南段在「同桩号但不覆盖」清单中
+  保持待确认，不联动。
+- 受理记录独立落盘（`pipeline-patrol:segment-check-records`），在区段「受理记录」或
+  路线「核对结果」里都能查到实际受理的路线编号、覆盖区段与桩号范围。
+
+### 撤回与确认相遇的冲突处理
+
+- 先办成后撤回：已确认区段与受理记录都保留，仍可按编号找回路线（此时为「已撤回」）。
+- 先撤回后确认：办理被拦截，但写入「待确认冲突」受理留痕，区段保持待确认；
+  值班员通过记录的「找回原路线」回到列表定位该路线，并能看到本次确认的覆盖结论。
+- 跨标签页：两个存储都监听 `storage` 事件，另一标签页撤回后本页缓存自动失效。
 
 ## 业务模块
 
